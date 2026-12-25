@@ -1,0 +1,33 @@
+name: Compilar Reflejo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir la version mas nueva
+        run: |
+          ZIP=$(ls -1 Reflejo*.zip | sort -V | tail -n 1)
+          echo "Usando $ZIP"
+          unzip -q -o "$ZIP" -d src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar APK
+        working-directory: src/Reflejo
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp src/Reflejo/app/build/outputs/apk/release/app-release.apk Reflejo.apk
+          gh release create "v1.1.${{ github.run_number }}" Reflejo.apk --title "Reflejo ${{ github.run_number }}" --notes "Descarga Reflejo.apk en tu Android" --target "${{ github.sha }}"
